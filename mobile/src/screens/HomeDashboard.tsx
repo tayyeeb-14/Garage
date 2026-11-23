@@ -27,6 +27,7 @@ import {
   Navigation,
   PhoneCall,
   Search,
+  ShoppingCart,
   SlidersHorizontal,
   Sparkles,
   Star,
@@ -113,6 +114,8 @@ type HomeDashboardProps = {
   onOpenServiceDetail?: (serviceId: string) => void;
   currentUserFullName?: string;
   unreadNotificationCount?: number;
+  cartItemCount?: number;
+  onOpenCart?: () => void;
 };
 
 type FilterType = 'category' | 'brand' | 'vehicle' | 'price' | 'availability';
@@ -128,6 +131,8 @@ const HomeDashboard = ({
   onOpenServiceDetail,
   currentUserFullName,
   unreadNotificationCount,
+  cartItemCount = 0,
+  onOpenCart,
 }: HomeDashboardProps) => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [services, setServices] = useState<PublicService[]>([]);
@@ -492,6 +497,19 @@ const HomeDashboard = ({
             accessibilityLabel="Open menu"
           >
             <Menu size={22} color={colors.text} strokeWidth={2} />
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            onPress={onOpenCart}
+            accessibilityRole="button"
+            accessibilityLabel={`Open cart, ${cartItemCount} items`}
+          >
+            <ShoppingCart size={21} color={colors.text} strokeWidth={2} />
+            {cartItemCount > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{cartItemCount > 99 ? '99+' : cartItemCount}</Text>
+              </View>
+            ) : null}
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}

@@ -12,7 +12,7 @@ const orderPartSchema = z.object({
   sku: z.string().optional(),
 });
 
-export const createOrderSchema = z.object({
+const orderFields = {
   booking: z.string().optional(),
   customer: z.string().optional(),
   vehicle: z.string().optional(),
@@ -24,7 +24,9 @@ export const createOrderSchema = z.object({
   paymentStatus: z.enum(paymentStatuses).optional(),
   orderStatus: z.enum(orderStatuses).optional(),
   notes: z.string().max(1000).optional(),
-}).superRefine((data, ctx) => {
+};
+
+export const createOrderSchema = z.object(orderFields).superRefine((data, ctx) => {
   if ((!data.services || data.services.length === 0) && (!data.parts || data.parts.length === 0)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -34,7 +36,7 @@ export const createOrderSchema = z.object({
   }
 });
 
-export const updateOrderSchema = createOrderSchema.partial();
+export const updateOrderSchema = z.object(orderFields).partial();
 
 export const orderQuerySchema = z.object({
   page: z.string().optional(),

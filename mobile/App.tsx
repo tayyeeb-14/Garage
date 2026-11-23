@@ -45,6 +45,9 @@ export default function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [servicesIntent, setServicesIntent] = useState<{ serviceId?: string } | null>(null);
   const [authScreenKey, setAuthScreenKey] = useState(0);
+  const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartTotal = cartItems.reduce((sum, item) => sum + item.part.sellingPrice * item.quantity, 0);
+  const cartQuantityByPart = Object.fromEntries(cartItems.map((item) => [item.part._id, item.quantity]));
 
   const handleChangeTab = (tab: TabKey) => {
     setActiveTab(tab);
@@ -211,7 +214,10 @@ export default function App() {
             <CheckoutScreen
               cartItems={cartItems}
               onOrderPlaced={handleOrderPlaced}
-              onBack={() => setShowCheckout(false)}
+              onBack={() => {
+                setShowCheckout(false);
+                setShowCart(true);
+              }}
             />
           ) : showCart ? (
             <CartScreen
@@ -235,6 +241,8 @@ export default function App() {
               }}
               currentUserFullName={authUserName}
               unreadNotificationCount={notifications.filter((item) => !item.read).length}
+              cartItemCount={cartItemCount}
+              onOpenCart={handleOpenCart}
             />
           ) : activeTab === 'services' ? (
             <ServicesScreen
@@ -243,7 +251,13 @@ export default function App() {
               onNavigateHome={() => handleChangeTab('home')}
             />
           ) : activeTab === 'parts' ? (
-            <PartsScreen onAddToCart={handleAddToCart} onOpenCart={handleOpenCart} />
+            <PartsScreen
+              onAddToCart={handleAddToCart}
+              onOpenCart={handleOpenCart}
+              cartItemCount={cartItemCount}
+              cartTotal={cartTotal}
+              cartQuantityByPart={cartQuantityByPart}
+            />
           ) : activeTab === 'notifications' ? (
             <NotificationsScreen
               notifications={notifications}
@@ -266,7 +280,7 @@ export default function App() {
                 setActiveTab('services');
               }}
               onLogout={handleLogout}
-              cartItemCount={cartItems.reduce((sum, item) => sum + item.quantity, 0)}
+              cartItemCount={cartItemCount}
             />
           )
         ) : (
@@ -276,7 +290,7 @@ export default function App() {
           </>
         )}
       </View>
-      {isAuthenticated ? <BottomTabBar activeTab={activeTab} onChangeTab={handleChangeTab} /> : null}
+      {isAuthenticated && !showCart && !showCheckout ? <BottomTabBar activeTab={activeTab} onChangeTab={handleChangeTab} /> : null}
       <StatusBar style="auto" />
     </View>
   );

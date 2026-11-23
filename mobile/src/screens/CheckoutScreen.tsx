@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { orderService, OrderPartPayload } from '../services/orderService';
 import { CartItem } from './CartScreen';
@@ -15,10 +15,13 @@ const CheckoutScreen = ({ cartItems, onOrderPlaced, onBack }: CheckoutScreenProp
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'upi' | 'card'>('cash');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
+  const submissionInProgress = useRef(false);
 
   const orderTotal = useMemo(() => cartItems.reduce((sum, item) => sum + item.part.sellingPrice * item.quantity, 0), [cartItems]);
 
   const handlePlaceOrder = async () => {
+    if (submissionInProgress.current) return;
+
     if (!shippingAddress.trim()) {
       Alert.alert('Shipping address is required');
       return;
@@ -29,6 +32,7 @@ const CheckoutScreen = ({ cartItems, onOrderPlaced, onBack }: CheckoutScreenProp
       return;
     }
 
+    submissionInProgress.current = true;
     setLoading(true);
     try {
       const parts: OrderPartPayload[] = cartItems.map((item) => ({
@@ -52,6 +56,7 @@ const CheckoutScreen = ({ cartItems, onOrderPlaced, onBack }: CheckoutScreenProp
     } catch (error) {
       Alert.alert('Order failed', error instanceof Error ? error.message : 'Unable to place order');
     } finally {
+      submissionInProgress.current = false;
       setLoading(false);
     }
   };
