@@ -240,9 +240,14 @@ if (previousSmsLocalEnv.SMSLOCAL_ENABLED === undefined) delete process.env.SMSLO
 
 process.env.NODE_ENV = 'production';
 process.env.OTP_PROVIDER = 'mock';
+process.env.OTP_DEV_LOG = 'true';
 assert.throws(() => getOtpProvider(), /Mock OTP provider is not allowed in production/);
+resetOtp();
+const productionSendResult = await service.sendCustomerOtp('9876543203');
+assert.equal('devOtp' in productionSendResult, false);
 process.env.NODE_ENV = 'development';
 process.env.OTP_PROVIDER = 'smslocal';
+process.env.OTP_DEV_LOG = 'true';
 process.env.SMSLOCAL_ENABLED = 'false';
 let disabledRouteFetchCalled = false;
 const disabledRouteProvider = new SmsLocalOtpProvider(async () => {

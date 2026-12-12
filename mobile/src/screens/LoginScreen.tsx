@@ -332,7 +332,7 @@ const LoginScreen = ({ onLoginSuccess }: LoginScreenProps) => {
                 {otpError && otp ? <Text style={styles.errorText}>{otpError}</Text> : null}
                 {devOtp ? (
                   <View style={styles.devOtpRow}>
-                    <Text style={styles.devOtpLabel}>Development OTP:</Text>
+                    <Text style={styles.devOtpLabel}>Development OTP (Testing Only)</Text>
                     <Text style={styles.devOtpValue}>{devOtp}</Text>
                     <TouchableOpacity
                       style={styles.copyOtpButton}
