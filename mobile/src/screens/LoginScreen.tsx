@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Car, ShieldCheck } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
 import { authApi, storeAuthTokens } from '../services/authService';
 
 interface LoginScreenProps {
@@ -13,6 +14,7 @@ const LoginScreen = ({ onLoginSuccess }: LoginScreenProps) => {
   const [step, setStep] = useState<LoginStep>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
+  const [devOtp, setDevOtp] = useState('');
   const [phoneProofToken, setPhoneProofToken] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -65,7 +67,9 @@ const LoginScreen = ({ onLoginSuccess }: LoginScreenProps) => {
     submissionLocked.current = true;
     setLoading(true);
     try {
-      await authApi.sendOtp(phoneNumber.replace(/\D/g, ''));
+      const response = await authApi.sendOtp(phoneNumber.replace(/\D/g, ''));
+      setDevOtp(typeof response?.devOtp === 'string' ? response.devOtp : '');
+      setOtp('');
       setStep('otp');
       setResendSeconds(60);
     } catch (sendError) {
@@ -203,6 +207,7 @@ const LoginScreen = ({ onLoginSuccess }: LoginScreenProps) => {
 
   const changeNumber = () => {
     setStep('phone');
+    setDevOtp('');
     setAuthMode('otp');
     setForgotPassword(false);
     setOtp('');
@@ -212,9 +217,15 @@ const LoginScreen = ({ onLoginSuccess }: LoginScreenProps) => {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={[styles.content, isWide && styles.contentWide]} keyboardShouldPersistTaps="handled">
-        <View style={[styles.card, isWide && styles.cardWide]}>
+    <ImageBackground
+      source={require('../../assets/images/login-workshop-bg.webp')}
+      resizeMode="cover"
+      style={styles.background}
+    >
+      <View style={styles.backgroundOverlay}>
+        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView contentContainerStyle={[styles.content, isWide && styles.contentWide]} keyboardShouldPersistTaps="handled">
+            <View style={[styles.card, isWide && styles.cardWide]}>
           <View style={styles.brandRow}>
             <View style={styles.brandMark}><Car size={22} color="#ffffff" strokeWidth={2.2} /></View>
             <View>
@@ -319,6 +330,20 @@ const LoginScreen = ({ onLoginSuccess }: LoginScreenProps) => {
                   maxLength={6}
                 />
                 {otpError && otp ? <Text style={styles.errorText}>{otpError}</Text> : null}
+                {devOtp ? (
+                  <View style={styles.devOtpRow}>
+                    <Text style={styles.devOtpLabel}>Development OTP:</Text>
+                    <Text style={styles.devOtpValue}>{devOtp}</Text>
+                    <TouchableOpacity
+                      style={styles.copyOtpButton}
+                      onPress={() => void Clipboard.setStringAsync(devOtp)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Copy development OTP"
+                    >
+                      <Text style={styles.copyOtpText}>Copy</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
               </View>
               <TouchableOpacity style={[styles.button, (loading || otp.length !== 6) ? styles.buttonDisabled : null]} onPress={() => void verifyOtp()} disabled={loading || otp.length !== 6}>
                 {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Verify & Continue</Text>}
@@ -423,14 +448,18 @@ const LoginScreen = ({ onLoginSuccess }: LoginScreenProps) => {
           ) : null}
 
           {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
+    </ImageBackground>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f1f5f9' },
+  background: { flex: 1, width: '100%', height: '100%' },
+  backgroundOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.42)' },
+  container: { flex: 1, backgroundColor: 'transparent' },
   content: { flexGrow: 1, justifyContent: 'center', padding: 20 },
   contentWide: { paddingHorizontal: 48, paddingVertical: 40 },
   card: { width: '100%', maxWidth: 520, alignSelf: 'center', backgroundColor: '#ffffff', borderRadius: 16, padding: 24, shadowColor: '#0f172a', shadowOpacity: 0.1, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 6, borderWidth: 1, borderColor: '#e2e8f0' },
@@ -449,6 +478,11 @@ const styles = StyleSheet.create({
   countryCode: { paddingHorizontal: 14, borderRightWidth: 1, borderRightColor: '#e2e8f0', color: '#0f172a', fontWeight: '700' },
   phoneTextInput: { flex: 1, paddingHorizontal: 14, paddingVertical: 14, color: '#0f172a' },
   otpInput: { height: 58, fontSize: 22, fontWeight: '800', letterSpacing: 10, textAlign: 'center', borderRadius: 10 },
+  devOtpRow: { minHeight: 42, marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#dbeafe', borderRadius: 9, backgroundColor: '#eff6ff', paddingHorizontal: 10 },
+  devOtpLabel: { color: '#64748b', fontSize: 12 },
+  devOtpValue: { flex: 1, color: '#1e40af', fontSize: 14, fontWeight: '800', letterSpacing: 2 },
+  copyOtpButton: { minHeight: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: '#2563eb', paddingHorizontal: 10 },
+  copyOtpText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
 
   errorText: { color: '#dc2626', marginTop: 8, fontSize: 13 },
   errorBanner: { color: '#dc2626', backgroundColor: '#fee2e2', borderRadius: 14, padding: 14, marginTop: 16 },

@@ -3,12 +3,15 @@ import bcrypt from 'bcryptjs';
 import { AuthRepository } from '../repositories/authRepository.js';
 import { CustomerOtpRepository } from '../repositories/customerOtpRepository.js';
 import { AuthService } from '../services/authService.js';
-import { OtpProvider } from '../services/otpProvider.js';
+import { getOtpProvider, OtpProvider, SmsLocalOtpProvider } from '../services/otpProvider.js';
 import { verifyToken } from '../utils/auth.js';
 import { hashOtp, normalizeIndianPhoneNumber } from '../utils/customerOtp.js';
 
 process.env.OTP_HASH_SECRET = 'otp-test-secret';
 process.env.JWT_SECRET = 'jwt-test-secret';
+process.env.NODE_ENV = 'development';
+process.env.OTP_PROVIDER = 'mock';
+process.env.OTP_DEV_LOG = 'true';
 
 const phoneNumber = '9876543210';
 const normalizedPhone = normalizeIndianPhoneNumber(phoneNumber);
@@ -79,7 +82,8 @@ const resetOtp = () => {
 
 assert.equal(normalizeIndianPhoneNumber('+91-98765-43210'), normalizedPhone);
 
-await service.sendCustomerOtp(phoneNumber);
+const developmentSendResult = await service.sendCustomerOtp(phoneNumber);
+assert.equal(developmentSendResult.devOtp, sentOtp);
 assert.match(sentOtp, /^\d{6}$/);
 const storedOtp = otpState as OtpState | null;
 if (!storedOtp) throw new Error('OTP state was not created');
@@ -177,5 +181,75 @@ await assert.rejects(
   }),
   /Phone number already registered/,
 );
+
+const previousSmsLocalEnv = {
+  SMSLOCAL_API_KEY: process.env.SMSLOCAL_API_KEY,
+  SMSLOCAL_SENDER_ID: process.env.SMSLOCAL_SENDER_ID,
+  SMSLOCAL_TEMPLATE_ID: process.env.SMSLOCAL_TEMPLATE_ID,
+  SMSLOCAL_ROUTE: process.env.SMSLOCAL_ROUTE,
+  SMSLOCAL_ENABLED: process.env.SMSLOCAL_ENABLED,
+};
+process.env.SMSLOCAL_API_KEY = 'test-api-key';
+process.env.SMSLOCAL_SENDER_ID = 'MENTER';
+process.env.SMSLOCAL_TEMPLATE_ID = 'test-dlt-template';
+process.env.SMSLOCAL_ROUTE = '2';
+process.env.SMSLOCAL_ENABLED = 'true';
+
+let disabledSmsLocalFetchCalled = false;
+const disabledSmsLocalProvider = new SmsLocalOtpProvider(async () => {
+  disabledSmsLocalFetchCalled = true;
+  return new Response('{"success":true}', { status: 200 });
+});
+process.env.SMSLOCAL_ENABLED = 'false';
+await assert.rejects(disabledSmsLocalProvider.send('9876543210', '123456'), /disabled pending route confirmation/);
+assert.equal(disabledSmsLocalFetchCalled, false);
+
+process.env.SMSLOCAL_ENABLED = 'true';
+let smsLocalRequestUrl = '';
+let smsLocalRequestInit: RequestInit | undefined;
+const smsLocalProvider = new SmsLocalOtpProvider(async (input, init) => {
+  smsLocalRequestUrl = String(input);
+  smsLocalRequestInit = init;
+  return new Response('{"success":true,"status":"SUCCESS","message":"queued"}', {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+});
+await smsLocalProvider.send('9876543210', '123456');
+assert.equal(smsLocalRequestUrl.startsWith('https://app.smslocal.in/api/smsapi?'), true);
+const smsLocalUrl = new URL(smsLocalRequestUrl);
+assert.equal(smsLocalUrl.searchParams.get('key'), 'test-api-key');
+assert.equal(smsLocalUrl.searchParams.get('sender'), 'MENTER');
+assert.equal(smsLocalUrl.searchParams.get('route'), '2');
+assert.equal(smsLocalUrl.searchParams.get('number'), '919876543210');
+assert.equal(smsLocalUrl.searchParams.get('templateid'), 'test-dlt-template');
+assert.match(smsLocalUrl.searchParams.get('sms') ?? '', /123456/);
+assert.equal(smsLocalRequestInit?.method, 'GET');
+assert.equal(smsLocalRequestInit?.body, undefined);
+
+const rejectedSmsLocalProvider = new SmsLocalOtpProvider(async () =>
+  new Response('{"success":false,"status":"FAILED","error":"invalid template"}', { status: 200 }),
+);
+await assert.rejects(rejectedSmsLocalProvider.send('9876543210', '123456'), /OTP provider rejected the request/);
+
+if (previousSmsLocalEnv.SMSLOCAL_API_KEY === undefined) delete process.env.SMSLOCAL_API_KEY; else process.env.SMSLOCAL_API_KEY = previousSmsLocalEnv.SMSLOCAL_API_KEY;
+if (previousSmsLocalEnv.SMSLOCAL_SENDER_ID === undefined) delete process.env.SMSLOCAL_SENDER_ID; else process.env.SMSLOCAL_SENDER_ID = previousSmsLocalEnv.SMSLOCAL_SENDER_ID;
+if (previousSmsLocalEnv.SMSLOCAL_TEMPLATE_ID === undefined) delete process.env.SMSLOCAL_TEMPLATE_ID; else process.env.SMSLOCAL_TEMPLATE_ID = previousSmsLocalEnv.SMSLOCAL_TEMPLATE_ID;
+if (previousSmsLocalEnv.SMSLOCAL_ROUTE === undefined) delete process.env.SMSLOCAL_ROUTE; else process.env.SMSLOCAL_ROUTE = previousSmsLocalEnv.SMSLOCAL_ROUTE;
+if (previousSmsLocalEnv.SMSLOCAL_ENABLED === undefined) delete process.env.SMSLOCAL_ENABLED; else process.env.SMSLOCAL_ENABLED = previousSmsLocalEnv.SMSLOCAL_ENABLED;
+
+process.env.NODE_ENV = 'production';
+process.env.OTP_PROVIDER = 'mock';
+assert.throws(() => getOtpProvider(), /Mock OTP provider is not allowed in production/);
+process.env.NODE_ENV = 'development';
+process.env.OTP_PROVIDER = 'smslocal';
+process.env.SMSLOCAL_ENABLED = 'false';
+let disabledRouteFetchCalled = false;
+const disabledRouteProvider = new SmsLocalOtpProvider(async () => {
+  disabledRouteFetchCalled = true;
+  return new Response('{"success":true}', { status: 200 });
+});
+await assert.rejects(disabledRouteProvider.send('9876543202', '123456'), /disabled pending route confirmation/);
+assert.equal(disabledRouteFetchCalled, false);
 
 console.log('Customer OTP authentication tests passed');

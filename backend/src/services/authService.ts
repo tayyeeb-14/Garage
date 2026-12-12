@@ -165,7 +165,16 @@ export class AuthService {
       throw error;
     }
 
-    return { resendAfterSeconds: 60 };
+    const developmentOtp = process.env.NODE_ENV !== 'production'
+      && (process.env.OTP_PROVIDER || 'mock') === 'mock'
+      && process.env.OTP_DEV_LOG !== 'false'
+      ? otp
+      : undefined;
+
+    return {
+      resendAfterSeconds: 60,
+      ...(developmentOtp ? { devOtp: developmentOtp } : {}),
+    };
   }
 
   async verifyCustomerOtp(phoneNumber: string, otp: string) {
