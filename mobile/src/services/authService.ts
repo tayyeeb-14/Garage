@@ -64,7 +64,12 @@ const parseJsonPayload = async (response: Response) => {
   try {
     return await response.json();
   } catch {
-    return {};
+    try {
+      const text = await response.text();
+      return text ? { message: text } : {};
+    } catch {
+      return {};
+    }
   }
 };
 
@@ -128,6 +133,9 @@ const requestAuth = async (endpoint: string, body: Record<string, unknown>) => {
 
     const payload = await parseJsonPayload(response);
     if (!response.ok) {
+      if (response.status === 429) {
+        throw new Error(payload.message || 'Too many requests. Please try again later.');
+      }
       if (response.status >= 500) {
         throw new Error('Server unavailable. Please try again shortly.');
       }
