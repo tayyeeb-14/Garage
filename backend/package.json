@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "test:admin-login": "tsx src/scripts/testAdminLogin.ts",
+    "test:otp": "tsx src/scripts/testCustomerOtp.ts",
     "lint": "eslint . --ext .ts"
   },
   "dependencies": {

@@ -1,5 +1,6 @@
 import { OrderRepository } from '../repositories/orderRepository.js';
 import { InventoryRepository } from '../repositories/inventoryRepository.js';
+import { IOrderPart } from '../models/Order.js';
 
 export class OrderService {
   constructor(
@@ -16,7 +17,7 @@ export class OrderService {
       : [];
 
     let computedTotal = 0;
-    const preparedParts = [] as Array<Record<string, unknown>>;
+    const preparedParts: IOrderPart[] = [];
 
     for (const part of parts) {
       const inventoryItem = await this.inventoryRepository.findById(part.item);

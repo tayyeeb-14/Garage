@@ -85,9 +85,12 @@ export class BookingController {
   getCustomerBookings = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const authReq = req as AuthenticatedRequest;
-      const customerId = Array.isArray(req.params.customerId) ? req.params.customerId[0] : req.params.customerId;
-      if (authReq.user?.role === 'customer' && authReq.user.sub !== customerId) {
-        return res.status(403).json({ success: false, message: 'Forbidden' });
+      let customerId = Array.isArray(req.params.customerId) ? req.params.customerId[0] : req.params.customerId;
+      if (authReq.user?.role === 'customer') {
+        if (customerId !== 'me' && customerId !== authReq.user.sub) {
+          return res.status(403).json({ success: false, message: 'Forbidden' });
+        }
+        customerId = authReq.user.sub;
       }
       const bookings = await this.bookingService.getBookingsForCustomer(customerId);
       res.json({ success: true, data: bookings });

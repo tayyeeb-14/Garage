@@ -5,7 +5,7 @@ import SplashScreen from './src/screens/SplashScreen';
 import AuthNavigator from './src/navigation/AuthNavigator';
 import HomeDashboard from './src/screens/HomeDashboard';
 import NotificationsScreen from './src/screens/NotificationsScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
+import CustomerProfileScreen from './src/screens/CustomerProfileScreen';
 import ServicesScreen from './src/services/ServiceScreen';
 import PartsScreen from './src/screens/PartsScreen';
 import CartScreen, { CartItem } from './src/screens/CartScreen';
@@ -266,7 +266,7 @@ export default function App() {
               }}
             />
           ) : (
-            <ProfileScreen
+            <CustomerProfileScreen
               showMyBookings={showMyBookings}
               showMyOrders={showMyOrders}
               onShowMyBookings={setShowMyBookings}
@@ -280,7 +280,6 @@ export default function App() {
                 setActiveTab('services');
               }}
               onLogout={handleLogout}
-              cartItemCount={cartItemCount}
             />
           )
         ) : (

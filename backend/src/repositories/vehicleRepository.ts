@@ -8,4 +8,20 @@ export class VehicleRepository {
     }
     return Vehicle.find(filter).sort({ createdAt: -1 }).lean();
   }
+
+  async findById(id: string) {
+    return Vehicle.findById(id).lean();
+  }
+
+  async create(data: Record<string, unknown>) {
+    return Vehicle.create(data);
+  }
+
+  async update(id: string, data: Record<string, unknown>) {
+    return Vehicle.findByIdAndUpdate(id, data, { new: true, runValidators: true }).lean();
+  }
+
+  async delete(id: string) {
+    return Vehicle.findByIdAndDelete(id).lean();
+  }
 }

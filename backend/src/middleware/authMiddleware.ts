@@ -46,7 +46,7 @@ export const protect = (roles: string[] = []) => {
         return sendError(res, 'Forbidden', 403);
       }
 
-      req.user = payload;
+      req.user = { sub: payload.sub, role: payload.role, type: 'access' };
       return next();
     } catch (error) {
       if (req.originalUrl.startsWith('/api/bookings')) {

@@ -21,7 +21,7 @@ const getWebStorage = () => {
 export interface AuthUser {
   id: string;
   fullName?: string;
-  email: string;
+  email?: string;
   role: string;
 }
 
@@ -91,6 +91,30 @@ const refreshAccessToken = async (): Promise<string | null> => {
     return accessToken;
   } catch {
     return null;
+  }
+};
+
+const requestAuthWithHeaders = async (
+  endpoint: string,
+  body: Record<string, unknown>,
+  headers: Record<string, string>,
+) => {
+  try {
+    const response = await fetchWithAuth(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+    const payload = await parseJsonPayload(response);
+    if (!response.ok) {
+      throw new Error(payload.message || 'Password update failed');
+    }
+    return payload.data;
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('Network unavailable. Please check your connection and try again.');
+    }
+    throw error;
   }
 };
 
@@ -235,10 +259,31 @@ export const verifyAuthToken = async (): Promise<AuthVerificationResult> => {
 };
 
 export const authApi = {
-  login: async (email: string, password: string) => {
+  login: async (phoneNumber: string, password: string) => {
+    return requestAuth(`${API_URL}/auth/customer/login`, { phoneNumber, password });
+  },
+  loginWithEmail: async (email: string, password: string) => {
     return requestAuth(`${API_URL}/auth/customer/login`, { email, password });
   },
   register: async (fullName: string, email: string, phone: string, password: string) => {
     return requestAuth(`${API_URL}/auth/customer/register`, { fullName, email, phone, password });
+  },
+  sendOtp: async (phoneNumber: string) => {
+    return requestAuth(`${API_URL}/auth/customer/send-otp`, { phoneNumber });
+  },
+  verifyOtp: async (phoneNumber: string, otp: string) => {
+    return requestAuth(`${API_URL}/auth/customer/verify-otp`, { phoneNumber, otp });
+  },
+  setPassword: async (password: string, currentPassword?: string) => {
+    return requestAuthWithHeaders(`${API_URL}/auth/customer/password/set`, { password, currentPassword }, await buildAuthHeaders());
+  },
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    return requestAuthWithHeaders(`${API_URL}/auth/customer/password/change`, { currentPassword, newPassword }, await buildAuthHeaders());
+  },
+  completePhoneAuth: async (
+    phoneProofToken: string,
+    profile: { fullName?: string; email?: string; password?: string },
+  ) => {
+    return requestAuth(`${API_URL}/auth/customer/complete-phone-auth`, { phoneProofToken, ...profile });
   },
 };
