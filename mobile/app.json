@@ -9,6 +9,7 @@
       "web"
     ],
     "version": "1.0.0",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "sdkVersion": "52.0.0",
@@ -16,10 +17,19 @@
       "**/*"
     ],
     "android": {
-      "package": "com.menterprises.mobile"
+      "package": "com.menterprises.mobile",
+      "icon": "./assets/icon.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
     },
     "ios": {
-      "bundleIdentifier": "com.menterprises.mobile"
+      "bundleIdentifier": "com.menterprises.mobile",
+      "icon": "./assets/icon.png"
+    },
+    "web": {
+      "favicon": "./assets/icon.png"
     },
     "extra": {
       "eas": {
