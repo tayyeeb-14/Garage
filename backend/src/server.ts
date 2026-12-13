@@ -1,5 +1,5 @@
+import 'dotenv/config';
 import express from 'express';
-import dotenv from 'dotenv';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -18,8 +18,6 @@ import vehicleRoutes from './routes/vehicleRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
-
-dotenv.config();
 
 const app = express();
 app.set('trust proxy', 1);

@@ -58,6 +58,7 @@ import {
 import { getPublicPartsCached } from '../hooks/usePublicParts';
 import { formatCurrency } from '../utils/currency';
 import { fetchActiveBanners, MobileBanner } from '../services/bannerService';
+import { SUPPORT_PHONE_URI, SUPPORT_WHATSAPP_URI } from '../config/support';
 
 const categoryItems = [
   { label: 'Full Service', icon: Wrench },
@@ -110,6 +111,7 @@ const quickActions = [
 
 type HomeDashboardProps = {
   onNavigateTab?: (tab: TabKey) => void;
+  bottomNavigationHeight?: number;
   onOpenMyBookings?: () => void;
   onOpenServiceDetail?: (serviceId: string) => void;
   currentUserFullName?: string;
@@ -127,6 +129,7 @@ const uniqueValues = (values: Array<string | undefined | null>) =>
 
 const HomeDashboard = ({
   onNavigateTab,
+  bottomNavigationHeight = 0,
   onOpenMyBookings,
   onOpenServiceDetail,
   currentUserFullName,
@@ -151,6 +154,8 @@ const HomeDashboard = ({
   const [debouncedSearchText, setDebouncedSearchText] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
   const [isFilterSheetVisible, setIsFilterSheetVisible] = useState(false);
+  const [favouriteServiceIds, setFavouriteServiceIds] = useState<Set<string>>(new Set());
+  const [wishlistPartIds, setWishlistPartIds] = useState<Set<string>>(new Set());
   const [activeCategory, setActiveCategory] = useState('');
   const [activeBrand, setActiveBrand] = useState('');
   const [activeVehicleFilter, setActiveVehicleFilter] = useState('');
@@ -159,6 +164,7 @@ const HomeDashboard = ({
   const scrollRef = useRef<ScrollView>(null);
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
+  const isCompact = width < 430;
 
   const loadDashboard = async (isRefresh = false) => {
     setError('');
@@ -271,8 +277,15 @@ const HomeDashboard = ({
 
   const renderPartCard = (part: PublicPart) => {
     const imageUri = getImageUri(part);
+    const isWishlisted = wishlistPartIds.has(part._id);
     return (
-      <View key={part._id} style={styles.partCard}>
+      <Pressable
+        key={part._id}
+        style={({ pressed }) => [styles.partCard, pressed && styles.pressed]}
+        onPress={() => onNavigateTab?.('parts')}
+        accessibilityRole="button"
+        accessibilityLabel={`View ${part.itemName}`}
+      >
         <View style={styles.partImageWrap}>
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={styles.partImage} />
@@ -281,9 +294,27 @@ const HomeDashboard = ({
               <Wrench size={28} color={colors.primaryBright} strokeWidth={2} />
             </View>
           )}
-          <View style={styles.wishlistButtonPart}>
-            <Heart size={14} color={colors.textMuted} fill="transparent" strokeWidth={2} />
-          </View>
+          <Pressable
+            style={({ pressed }) => [styles.wishlistButtonPart, pressed && styles.pressed]}
+            onPress={(event) => {
+              event.stopPropagation();
+              setWishlistPartIds((current) => {
+                const next = new Set(current);
+                if (next.has(part._id)) next.delete(part._id);
+                else next.add(part._id);
+                return next;
+              });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={isWishlisted ? `Remove ${part.itemName} from wishlist` : `Add ${part.itemName} to wishlist`}
+          >
+            <Heart
+              size={14}
+              color={isWishlisted ? colors.danger : colors.textMuted}
+              fill={isWishlisted ? colors.danger : 'transparent'}
+              strokeWidth={2}
+            />
+          </Pressable>
           {part.status === 'Low Stock' ? (
             <View style={styles.lowStockBadge}>
               <Text style={styles.lowStockBadgeText}>Low Stock</Text>
@@ -305,7 +336,7 @@ const HomeDashboard = ({
             {part.status === 'Low Stock' ? `Only ${part.quantity} left` : `${part.quantity} in stock`}
           </Text>
         </View>
-      </View>
+      </Pressable>
     );
   };
 
@@ -447,8 +478,12 @@ const HomeDashboard = ({
     void loadDashboard(true);
   };
 
-  const openEmergency = () => void Linking.openURL('tel:+911800000000');
-  const openWhatsApp = () => void Linking.openURL('https://wa.me/911800000000');
+  const openEmergency = () => {
+    if (SUPPORT_PHONE_URI) void Linking.openURL(SUPPORT_PHONE_URI);
+  };
+  const openWhatsApp = () => {
+    if (SUPPORT_WHATSAPP_URI) void Linking.openURL(SUPPORT_WHATSAPP_URI);
+  };
 
   const handleQuickAction = (action: (typeof quickActions)[number]) => {
     if (action.emergency) {
@@ -474,7 +509,7 @@ const HomeDashboard = ({
     <View style={styles.screen}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomNavigationHeight + spacing.xl }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryBright} />}
@@ -488,10 +523,12 @@ const HomeDashboard = ({
         <View style={styles.heroHeader}>
           <View style={styles.heroHeaderLeft}>
             <Text style={styles.greeting}>{`${greeting} 👋`}</Text>
-            <Text style={styles.brandName}>{currentUserFullName?.trim() || profile?.fullName?.trim() || 'Guest'}</Text>
+            <Text style={[styles.brandName, isCompact && styles.brandNameCompact]} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.72}>
+              {currentUserFullName?.trim() || profile?.fullName?.trim() || 'Guest'}
+            </Text>
           </View>
           <Pressable
-            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.iconButton, isCompact && styles.iconButtonCompact, pressed && styles.pressed]}
             onPress={() => onNavigateTab?.('profile')}
             accessibilityRole="button"
             accessibilityLabel="Open menu"
@@ -499,7 +536,7 @@ const HomeDashboard = ({
             <Menu size={22} color={colors.text} strokeWidth={2} />
           </Pressable>
           <Pressable
-            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.iconButton, isCompact && styles.iconButtonCompact, pressed && styles.pressed]}
             onPress={onOpenCart}
             accessibilityRole="button"
             accessibilityLabel={`Open cart, ${cartItemCount} items`}
@@ -512,7 +549,7 @@ const HomeDashboard = ({
             ) : null}
           </Pressable>
           <Pressable
-            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.iconButton, isCompact && styles.iconButtonCompact, pressed && styles.pressed]}
             onPress={() => onNavigateTab?.('notifications')}
             accessibilityRole="button"
             accessibilityLabel="Open notifications"
@@ -536,11 +573,11 @@ const HomeDashboard = ({
 
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
-            <Search size={20} color={colors.textLight} strokeWidth={2.2} />
+            <Search size={20} color={colors.textLight} strokeWidth={2.2} style={styles.searchIcon} />
             <TextInput
               placeholder="Search services, spare parts, brands..."
               placeholderTextColor={colors.textLight}
-              style={styles.searchInput}
+              style={[styles.searchInput, width < 380 && styles.searchInputCompact]}
               value={searchText}
               onChangeText={setSearchText}
               autoCorrect={false}
@@ -669,8 +706,8 @@ const HomeDashboard = ({
               <View style={styles.vehicleSkeletonRowShort} />
             </View>
           ) : activeVehicle ? (
-            <View style={styles.vehicleCard}>
-              <View style={styles.vehicleImageSection}>
+            <View style={[styles.vehicleCard, isCompact && styles.vehicleCardCompact]}>
+              <View style={[styles.vehicleImageSection, isCompact && styles.vehicleImageSectionCompact]}>
                 {vehicleHasImage ? (
                   <Image source={{ uri: vehicleImageUri }} style={styles.vehicleImage} />
                 ) : (
@@ -682,12 +719,12 @@ const HomeDashboard = ({
 
               <View style={styles.vehicleDetails}>
                 <View style={styles.vehicleTitleRow}>
-                  <Text style={styles.vehicleTitle} numberOfLines={1}>{`${activeVehicle.make} ${activeVehicle.modelName}`}</Text>
+                  <Text style={styles.vehicleTitle} numberOfLines={1} ellipsizeMode="tail">{`${activeVehicle.make} ${activeVehicle.modelName}`}</Text>
                   <View style={styles.vehicleBadge}>
                     <Text style={styles.vehicleBadgeText}>Primary</Text>
                   </View>
                 </View>
-                <Text style={styles.vehicleMeta}>{activeVehicle.plateNumber}</Text>
+                <Text style={styles.vehicleMeta} numberOfLines={1} ellipsizeMode="middle">{activeVehicle.plateNumber}</Text>
                 <Text style={styles.vehicleMeta}>{vehicleYear}</Text>
                 <View style={styles.vehicleStatusRow}>
                   <View style={styles.vehicleStatusItem}>
@@ -703,11 +740,15 @@ const HomeDashboard = ({
                 </View>
               </View>
 
-              <View style={styles.vehicleActions}>
+              <View style={[styles.vehicleActions, isCompact && styles.vehicleActionsCompact]}>
                 <Pressable style={({ pressed }) => [styles.vehicleActionLink, pressed && styles.pressed]} onPress={() => onNavigateTab?.('profile')}>
                   <Text style={styles.vehicleActionLinkText}>View Details</Text>
                 </Pressable>
-                <PremiumButton label="Book Again" onPress={() => onNavigateTab?.('services')} style={styles.vehicleActionButton} />
+                <PremiumButton
+                  label="Book Again"
+                  onPress={() => onNavigateTab?.('services')}
+                  style={isCompact ? styles.vehicleActionButtonCompact : styles.vehicleActionButton}
+                />
               </View>
             </View>
           ) : (
@@ -734,6 +775,7 @@ const HomeDashboard = ({
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.serviceRail}>
               {visibleServices.map((service) => {
                 const imageUri = getImageUri(service);
+                const isFavourite = favouriteServiceIds.has(service._id);
                 return (
                   <Pressable
                     key={service._id}
@@ -754,13 +796,33 @@ const HomeDashboard = ({
                           <Wrench size={32} color={colors.primaryBright} strokeWidth={2} />
                         </View>
                       )}
-                      <View style={styles.wishlistButton}>
-                        <Heart size={14} color="#FFFFFF" fill="transparent" strokeWidth={2} />
-                      </View>
-                      <View style={styles.ratingBadge}>
-                        <Star size={10} color={colors.warning} fill={colors.warning} strokeWidth={0} />
-                        <Text style={styles.ratingText}>{service.rating?.toFixed(1) ?? '4.8'}</Text>
-                      </View>
+                      <Pressable
+                        style={({ pressed }) => [styles.wishlistButton, pressed && styles.pressed]}
+                        onPress={(event) => {
+                          event.stopPropagation();
+                          setFavouriteServiceIds((current) => {
+                            const next = new Set(current);
+                            if (next.has(service._id)) next.delete(service._id);
+                            else next.add(service._id);
+                            return next;
+                          });
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={isFavourite ? `Remove ${service.name} from favourites` : `Add ${service.name} to favourites`}
+                      >
+                        <Heart
+                          size={14}
+                          color={isFavourite ? '#F87171' : '#FFFFFF'}
+                          fill={isFavourite ? '#F87171' : 'transparent'}
+                          strokeWidth={2}
+                        />
+                      </Pressable>
+                      {typeof service.rating === 'number' ? (
+                        <View style={styles.ratingBadge}>
+                          <Star size={10} color={colors.warning} fill={colors.warning} strokeWidth={0} />
+                          <Text style={styles.ratingText}>{service.rating.toFixed(1)}</Text>
+                        </View>
+                      ) : null}
                     </View>
                     <View style={styles.cardBody}>
                       <Text style={styles.cardTitle} numberOfLines={2}>
@@ -822,10 +884,27 @@ const HomeDashboard = ({
                 <PhoneCall size={28} color="#FFFFFF" strokeWidth={2.2} />
               </View>
             </View>
-            <View style={styles.emergencyActions}>
-              <PremiumButton label="Call Now" compact onPress={openEmergency} style={styles.emergencyPrimaryButton} />
-              <PremiumButton label="WhatsApp" compact variant="secondary" onPress={openWhatsApp} style={styles.emergencySecondaryButton} />
-            </View>
+            {SUPPORT_PHONE_URI && SUPPORT_WHATSAPP_URI ? (
+              <View style={styles.emergencyActions}>
+                <PremiumButton
+                  label="Call Now"
+                  compact
+                  onPress={openEmergency}
+                  style={styles.emergencyPrimaryButton}
+                />
+                <PremiumButton
+                  label="WhatsApp"
+                  compact
+                  variant="secondary"
+                  onPress={openWhatsApp}
+                  style={styles.emergencySecondaryButton}
+                />
+              </View>
+            ) : (
+              <Text style={styles.supportConfigMessage}>
+                Call and WhatsApp are unavailable because a valid support number is not configured.
+              </Text>
+            )}
           </View>
         </View>
       </ScrollView>
@@ -937,7 +1016,7 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: 20,
     paddingHorizontal: 20,
-    paddingBottom: 120,
+    paddingBottom: spacing.xl,
   },
   notifyBanner: {
     backgroundColor: colors.dangerSoft,
@@ -955,7 +1034,7 @@ const styles = StyleSheet.create({
   heroHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
     marginBottom: spacing.md,
   },
   heroHeaderLeft: {
@@ -974,6 +1053,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     marginTop: 4,
     lineHeight: 30,
+    maxWidth: '100%',
+  },
+  brandNameCompact: {
+    fontSize: 21,
+    lineHeight: 27,
   },
   iconButton: {
     width: 44,
@@ -983,6 +1067,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surface,
     ...shadow.card,
+  },
+  iconButtonCompact: {
+    width: 40,
+    height: 40,
   },
   badge: {
     position: 'absolute',
@@ -1017,13 +1105,21 @@ const styles = StyleSheet.create({
     paddingRight: 10,
     ...shadow.card,
   },
+  searchIcon: {
+    flexShrink: 0,
+  },
   searchInput: {
     flex: 1,
-    marginLeft: 12,
+    minWidth: 0,
+    flexShrink: 1,
+    marginLeft: 10,
     color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     paddingVertical: 0,
+  },
+  searchInputCompact: {
+    fontSize: 13,
   },
   searchLoader: {
     marginRight: 6,
@@ -1040,6 +1136,7 @@ const styles = StyleSheet.create({
   filterButton: {
     width: 46,
     height: 46,
+    flexShrink: 0,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1138,9 +1235,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   quickActionCard: {
-    flex: 1,
-    minWidth: 148,
-    maxWidth: 220,
+    flexBasis: '48%',
+    flexGrow: 0,
+    minWidth: 0,
+    minHeight: 112,
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
     borderWidth: 1,
@@ -1190,6 +1288,10 @@ const styles = StyleSheet.create({
     gap: 14,
     ...shadow.card,
   },
+  vehicleCardCompact: {
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+  },
   vehicleImageSection: {
     width: 108,
     height: 108,
@@ -1198,6 +1300,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSoft,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  vehicleImageSectionCompact: {
+    width: 84,
+    height: 84,
   },
   vehicleImage: {
     width: '100%',
@@ -1264,6 +1370,12 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 10,
   },
+  vehicleActionsCompact: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   vehicleActionLink: {
     paddingVertical: 6,
     paddingHorizontal: 8,
@@ -1275,6 +1387,9 @@ const styles = StyleSheet.create({
   },
   vehicleActionButton: {
     width: '100%',
+  },
+  vehicleActionButtonCompact: {
+    width: 138,
   },
   vehicleSkeletonCard: {
     width: '100%',
@@ -1604,6 +1719,16 @@ const styles = StyleSheet.create({
   emergencyActions: {
     flexDirection: 'row',
     gap: 10,
+  },
+  supportConfigMessage: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 19,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.12)',
   },
   emergencyPrimaryButton: {
     flex: 1,

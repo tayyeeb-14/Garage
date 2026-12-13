@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { addressDetailsSchema, IAddressDetails } from './addressDetails.js';
 
 export interface IOrderPart {
   item: mongoose.Types.ObjectId;
@@ -16,6 +17,7 @@ export interface IOrder extends Document {
   services?: mongoose.Types.ObjectId[];
   parts?: IOrderPart[];
   shippingAddress?: string;
+  shippingAddressDetails?: IAddressDetails;
   totalAmount: number;
   paymentMethod: 'cash' | 'upi' | 'card';
   paymentStatus: 'pending' | 'paid';
@@ -84,7 +86,11 @@ const orderSchema = new Schema<IOrder>(
     shippingAddress: {
       type: String,
       trim: true,
-      maxlength: [250, 'Shipping address cannot exceed 250 characters'],
+      maxlength: [500, 'Shipping address cannot exceed 500 characters'],
+    },
+    shippingAddressDetails: {
+      type: addressDetailsSchema,
+      default: undefined,
     },
     totalAmount: {
       type: Number,

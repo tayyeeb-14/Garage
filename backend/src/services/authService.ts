@@ -165,9 +165,9 @@ export class AuthService {
       throw error;
     }
 
-    const developmentOtp = process.env.NODE_ENV !== 'production'
-      && (process.env.OTP_PROVIDER || 'mock') === 'mock'
-      && process.env.OTP_DEV_LOG !== 'false'
+    const developmentOtp = process.env.NODE_ENV === 'development'
+      && process.env.OTP_PROVIDER === 'mock'
+      && process.env.OTP_DEV_LOG === 'true'
       ? otp
       : undefined;
 
@@ -309,17 +309,39 @@ export class AuthService {
         const normalized = addresses.map((address, index) => ({
           id: String(address.id || `address-${Date.now()}-${index}`),
           label: address.label,
+          formattedAddress: address.formattedAddress,
+          houseNumber: address.houseNumber,
+          street: address.street,
           line1: address.line1,
           line2: address.line2,
+          landmark: address.landmark,
           city: address.city,
           state: address.state,
           postalCode: address.postalCode,
-          isDefault: index === 0 ? true : Boolean(address.isDefault),
+          country: address.country,
+          latitude: address.latitude,
+          longitude: address.longitude,
+          isDefault: Boolean(address.isDefault),
         }));
 
-        const defaultIndexes = normalized.filter((address) => address.isDefault);
-        if (defaultIndexes.length === 0 && normalized.length > 0) normalized[0].isDefault = true;
-        update.addresses = normalized;
+        const addressKey = (address: Record<string, unknown>) => [address.line1, address.line2, address.city, address.state, address.postalCode]
+          .map((value) => String(value ?? '').trim().toLowerCase())
+          .join('|');
+        const uniqueAddresses = normalized.reduce<typeof normalized>((unique, address) => {
+          const duplicate = unique.find((candidate) => addressKey(candidate) === addressKey(address));
+          if (duplicate) {
+            if (address.isDefault) duplicate.isDefault = true;
+          } else {
+            unique.push(address);
+          }
+          return unique;
+        }, []);
+        const preferredDefaultIndex = uniqueAddresses.findIndex((address) => address.isDefault);
+        const defaultIndex = preferredDefaultIndex >= 0 ? preferredDefaultIndex : uniqueAddresses.length > 0 ? 0 : -1;
+        update.addresses = uniqueAddresses.map((address, index) => ({
+          ...address,
+          isDefault: index === defaultIndex,
+        }));
       }
 
       if (typeof update.email === 'string' && update.email.trim() === '') {

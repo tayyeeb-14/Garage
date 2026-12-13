@@ -1,5 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, Package, UserRound, Wrench } from 'lucide-react-native';
 import { colors, iconStroke, radius, shadow, spacing } from '../theme/tokens';
 
@@ -8,6 +10,7 @@ export type TabKey = 'home' | 'services' | 'parts' | 'notifications' | 'profile'
 interface BottomTabBarProps {
   activeTab: TabKey;
   onChangeTab: (tab: TabKey) => void;
+  onHeightChange?: (height: number) => void;
 }
 
 const tabs: Array<{ key: TabKey; label: string; Icon: typeof Home }> = [
@@ -17,37 +20,47 @@ const tabs: Array<{ key: TabKey; label: string; Icon: typeof Home }> = [
   { key: 'profile', label: 'Profile', Icon: UserRound },
 ];
 
-const BottomTabBar = ({ activeTab, onChangeTab }: BottomTabBarProps) => (
-  <View style={styles.wrapper}>
-    <View style={styles.navContainer}>
-      {tabs.map((tab) => {
-        const isActive = activeTab === tab.key;
-        const { Icon } = tab;
+const BottomTabBar = ({ activeTab, onChangeTab, onHeightChange }: BottomTabBarProps) => {
+  const { bottom: safeAreaBottom } = useSafeAreaInsets();
+  const handleLayout = (event: LayoutChangeEvent) => {
+    onHeightChange?.(event.nativeEvent.layout.height);
+  };
 
-        return (
-          <Pressable
-            key={tab.key}
-            onPress={() => onChangeTab(tab.key)}
-            style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}
-          >
-            <View style={[styles.tabPill, isActive ? styles.tabPillActive : null]}>
-              <View style={[styles.tabIconWrap, isActive ? styles.tabIconWrapActive : null]}>
-                <Icon
-                  size={20}
-                  color={isActive ? '#FFFFFF' : colors.textLight}
-                  strokeWidth={iconStroke}
-                />
+  return (
+    <View
+      style={[styles.wrapper, { paddingBottom: Math.max(spacing.sm, safeAreaBottom) }]}
+      onLayout={handleLayout}
+    >
+      <View style={styles.navContainer}>
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.key;
+          const { Icon } = tab;
+
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => onChangeTab(tab.key)}
+              style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}
+            >
+              <View style={[styles.tabPill, isActive ? styles.tabPillActive : null]}>
+                <View style={[styles.tabIconWrap, isActive ? styles.tabIconWrapActive : null]}>
+                  <Icon
+                    size={20}
+                    color={isActive ? '#FFFFFF' : colors.textLight}
+                    strokeWidth={iconStroke}
+                  />
+                </View>
+                <Text style={[styles.tabLabel, isActive ? styles.tabLabelActive : styles.tabLabelInactive]}>
+                  {tab.label}
+                </Text>
               </View>
-              <Text style={[styles.tabLabel, isActive ? styles.tabLabelActive : styles.tabLabelInactive]}>
-                {tab.label}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      })}
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   wrapper: {
@@ -56,7 +69,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.lg,
     paddingTop: spacing.sm,
     backgroundColor: 'transparent',
   },

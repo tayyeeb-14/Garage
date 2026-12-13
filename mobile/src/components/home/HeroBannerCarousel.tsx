@@ -7,12 +7,11 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { ArrowRight, Car, Sparkles } from 'lucide-react-native';
 import { colors, iconStroke, radius, shadow, spacing } from '../../theme/tokens';
 import { MobileBanner } from '../../services/bannerService';
-
-const HERO_HEIGHT = 248;
 
 const fallbackCopy = {
   badge: 'PREMIUM SERVICE',
@@ -38,6 +37,8 @@ const HeroBannerCarousel = ({
   onBookPress,
 }: HeroBannerCarouselProps) => {
   const fadeAnim = useRef(new Animated.Value(1)).current;
+  const { width } = useWindowDimensions();
+  const heroHeight = width < 380 ? 220 : width < 430 ? 232 : 248;
   const slideCount = banners.length || 1;
   const activeBanner = banners[bannerIndex] ?? null;
   const imageUri = activeBanner?.imageUrl ?? fallbackImage;
@@ -123,17 +124,17 @@ const HeroBannerCarousel = ({
 
   return (
     <View style={styles.wrapper}>
-      <Animated.View style={[styles.heroShell, { opacity: fadeAnim }]}>
+      <Animated.View style={[styles.heroShell, { opacity: fadeAnim, height: heroHeight }]}>
         {imageUri ? (
-          <ImageBackground source={{ uri: imageUri }} style={styles.heroImage} resizeMode="cover">
+          <ImageBackground source={{ uri: imageUri }} style={[styles.heroImage, { height: heroHeight }]} resizeMode="cover">
             {renderOverlay()}
             {renderContent()}
             {renderPagination()}
           </ImageBackground>
         ) : (
-          <View style={[styles.heroImage, styles.fallbackBg]}>
+          <View style={[styles.heroImage, styles.fallbackBg, { height: heroHeight }]}>
             {fallbackImage ? (
-              <ImageBackground source={{ uri: fallbackImage }} style={styles.fallbackBgImage} resizeMode="cover">
+              <ImageBackground source={{ uri: fallbackImage }} style={[styles.fallbackBgImage, { height: heroHeight }]} resizeMode="cover">
                 {renderOverlay()}
                 {renderContent()}
                 {renderPagination()}
@@ -162,12 +163,10 @@ const styles = StyleSheet.create({
   heroShell: {
     borderRadius: radius.xl,
     overflow: 'hidden',
-    height: HERO_HEIGHT,
     ...shadow.float,
   },
   heroImage: {
     width: '100%',
-    height: HERO_HEIGHT,
     justifyContent: 'flex-end',
   },
   fallbackBg: {
@@ -175,7 +174,6 @@ const styles = StyleSheet.create({
   },
   fallbackBgImage: {
     width: '100%',
-    height: HERO_HEIGHT,
     justifyContent: 'flex-end',
   },
   fallbackIcon: {

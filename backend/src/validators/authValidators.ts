@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isValidIndianPhoneNumber, normalizeIndianPhoneNumber } from '../utils/customerOtp.js';
+import { savedAddressSchema } from './addressValidators.js';
 
 export const adminLoginSchema = z.object({
   email: z.string().email('Please provide a valid email address'),
@@ -37,17 +38,6 @@ export const customerCompleteOtpSchema = z.object({
   fullName: z.string().min(2, 'Name must be at least 2 characters').optional(),
   email: z.string().email('Please provide a valid email address').optional(),
   password: z.string().min(6, 'Password must be at least 6 characters').optional(),
-});
-
-const savedAddressSchema = z.object({
-  id: z.string().optional(),
-  label: z.string().min(1).max(50).optional(),
-  line1: z.string().min(3).max(250),
-  line2: z.string().max(250).optional(),
-  city: z.string().max(100).optional(),
-  state: z.string().max(100).optional(),
-  postalCode: z.string().max(20).optional(),
-  isDefault: z.boolean().optional(),
 });
 
 export const profileUpdateSchema = z.object({

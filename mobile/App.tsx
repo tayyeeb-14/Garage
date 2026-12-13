@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import SplashScreen from './src/screens/SplashScreen';
 import AuthNavigator from './src/navigation/AuthNavigator';
 import HomeDashboard from './src/screens/HomeDashboard';
@@ -36,6 +37,7 @@ export default function App() {
   const [authUserName, setAuthUserName] = useState('');
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
   const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [bottomTabBarHeight, setBottomTabBarHeight] = useState(0);
   const [showMyBookings, setShowMyBookings] = useState(false);
   const [showMyOrders, setShowMyOrders] = useState(false);
   const [showCart, setShowCart] = useState(false);
@@ -207,9 +209,10 @@ export default function App() {
   }
 
   return (
-    <View style={styles.appContainer}>
-      <View style={styles.contentContainer}>
-        {isAuthenticated ? (
+    <SafeAreaProvider style={styles.appContainer}>
+      <View style={styles.appContainer}>
+        <View style={styles.contentContainer}>
+          {isAuthenticated ? (
           showCheckout ? (
             <CheckoutScreen
               cartItems={cartItems}
@@ -234,6 +237,7 @@ export default function App() {
           ) : activeTab === 'home' ? (
             <HomeDashboard
               onNavigateTab={handleChangeTab}
+              bottomNavigationHeight={bottomTabBarHeight}
               onOpenMyBookings={handleOpenMyBookings}
               onOpenServiceDetail={(serviceId) => {
                 setServicesIntent({ serviceId });
@@ -282,16 +286,23 @@ export default function App() {
               onLogout={handleLogout}
             />
           )
-        ) : (
-          <>
-            {console.log('Auth screen shown')}
-            <AuthNavigator key={authScreenKey} resetKey={authScreenKey} onAuthSuccess={handleAuthSuccess} />
-          </>
-        )}
+          ) : (
+            <>
+              {console.log('Auth screen shown')}
+              <AuthNavigator key={authScreenKey} resetKey={authScreenKey} onAuthSuccess={handleAuthSuccess} />
+            </>
+          )}
+        </View>
+        {isAuthenticated && !showCart && !showCheckout ? (
+          <BottomTabBar
+            activeTab={activeTab}
+            onChangeTab={handleChangeTab}
+            onHeightChange={setBottomTabBarHeight}
+          />
+        ) : null}
+        <StatusBar style="auto" />
       </View>
-      {isAuthenticated && !showCart && !showCheckout ? <BottomTabBar activeTab={activeTab} onChangeTab={handleChangeTab} /> : null}
-      <StatusBar style="auto" />
-    </View>
+    </SafeAreaProvider>
   );
 }
 

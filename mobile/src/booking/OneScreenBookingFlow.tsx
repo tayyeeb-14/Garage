@@ -38,6 +38,15 @@ import { colors, iconStroke, radius, shadow, spacing, typography } from '../them
 import PremiumButton from '../components/ui/PremiumButton';
 import { formatCurrency } from '../utils/currency';
 import { createBookingRequest, CreatedBooking, fetchVehiclesForBooking, getCurrentCustomerId } from '../services/bookingFlowService';
+import LocationPicker, { LocationAddress } from '../components/LocationPicker';
+import {
+  AddressDetails,
+  CustomerAddressInput,
+  fetchSavedAddresses,
+  formatAddress,
+  saveCustomerAddress,
+  SavedAddress as CustomerSavedAddress,
+} from '../services/customerAddressService';
 import { PublicService, Vehicle } from '../services/dashboardService';
 
 type OneScreenBookingFlowProps = {
@@ -53,12 +62,28 @@ type TimeGroup = {
   slots: string[];
 };
 
-type SavedAddress = {
-  id: string;
-  label: string;
-  value: string;
-  isDefault?: boolean;
-};
+type SavedAddress = CustomerSavedAddress & { value: string };
+
+const asBookingAddressDetails = (address: SavedAddress): AddressDetails => ({
+  formattedAddress: address.formattedAddress,
+  label: address.label,
+  houseNumber: address.houseNumber,
+  street: address.street,
+  line1: address.line1,
+  line2: address.line2,
+  landmark: address.landmark,
+  city: address.city,
+  state: address.state,
+  postalCode: address.postalCode,
+  country: address.country,
+  latitude: address.latitude,
+  longitude: address.longitude,
+});
+
+const asLocationAddress = (address: SavedAddress): LocationAddress => ({
+  ...asBookingAddressDetails(address),
+  label: address.label,
+});
 
 type BookingError = {
   title: string;
@@ -160,7 +185,7 @@ const OneScreenBookingFlow = ({
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
-  const [selectedAddressId, setSelectedAddressId] = useState('home');
+  const [selectedAddressId, setSelectedAddressId] = useState('');
   const [pickupRequired, setPickupRequired] = useState(false);
   const [selectedDate, setSelectedDate] = useState(toIsoDate(today));
   const [selectedTime, setSelectedTime] = useState('09:00');
@@ -171,13 +196,13 @@ const OneScreenBookingFlow = ({
   const [booking, setBooking] = useState<CreatedBooking | null>(null);
   const [inlineError, setInlineError] = useState<BookingError | null>(null);
   const [couponError, setCouponError] = useState('');
-  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([
-    { id: 'home', label: 'Home', value: '123, MG Road, Mumbai - 400001', isDefault: true },
-    { id: 'office', label: 'Office', value: 'Corporate Park, Andheri East, Mumbai - 400093' },
-  ]);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [addressDraftLabel, setAddressDraftLabel] = useState('');
   const [addressDraftValue, setAddressDraftValue] = useState('');
+  const [addressDraftDetails, setAddressDraftDetails] = useState<LocationAddress | null>(null);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [locationPickerVisible, setLocationPickerVisible] = useState(false);
+  const [savingAddress, setSavingAddress] = useState(false);
   const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
   const [addressModalVisible, setAddressModalVisible] = useState(false);
   const [calendarModalVisible, setCalendarModalVisible] = useState(false);
@@ -209,6 +234,30 @@ const OneScreenBookingFlow = ({
     };
 
     void loadVehicles();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetchSavedAddresses().then((addresses) => {
+      if (!active) return;
+      const mapped = addresses.map((address) => ({ ...address, value: formatAddress(address) }));
+      setSavedAddresses(mapped);
+      setSelectedAddressId((current) => mapped.some((address) => address.id === current)
+        ? current
+        : (mapped.find((address) => address.isDefault) ?? mapped[0])?.id ?? '');
+    }).catch((error: unknown) => {
+      if (active) {
+        setInlineError({
+          title: 'Saved addresses unavailable',
+          message: error instanceof Error ? error.message : 'Load a saved address or add a new one to continue.',
+          actionLabel: 'Add Address',
+          onAction: () => setAddressModalVisible(true),
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -422,16 +471,18 @@ const OneScreenBookingFlow = ({
         preferredTime: selectedTime,
         pickupRequired,
         address: selectedAddressValue.trim(),
+        addressDetails: selectedAddress ? asBookingAddressDetails(selectedAddress) : undefined,
         notes: notes.trim() || undefined,
       });
       setBooking(createdBooking);
       onSuccess(createdBooking);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to place booking';
-      const isNetworkIssue = /network|fetch|internet|connection/i.test(message);
+      const isDevelopmentApiIssue = /development API is unreachable/i.test(message);
+      const isNetworkIssue = isDevelopmentApiIssue || /network|fetch|internet|connection|unreachable/i.test(message);
       setInlineError({
         title: isNetworkIssue ? 'No internet connection' : 'Booking failed',
-        message: isNetworkIssue ? 'Check your connection and try again.' : message,
+        message: isDevelopmentApiIssue ? message : isNetworkIssue ? 'Check your connection and try again.' : message,
         actionLabel: 'Try Again',
         onAction: () => void submitBooking(),
       });
@@ -443,17 +494,20 @@ const OneScreenBookingFlow = ({
   const openAddressEditor = (address?: SavedAddress) => {
     if (address) {
       setEditingAddressId(address.id);
-      setAddressDraftLabel(address.label);
+      setAddressDraftLabel(address.label ?? 'Home');
       setAddressDraftValue(address.value);
+      setAddressDraftDetails(asLocationAddress(address));
     } else {
       setEditingAddressId(null);
-      setAddressDraftLabel('Home');
+      setAddressDraftLabel(savedAddresses.length ? 'Other' : 'Home');
       setAddressDraftValue('');
+      setAddressDraftDetails(null);
     }
     setAddressModalVisible(true);
   };
 
-  const saveAddressDraft = () => {
+  const saveAddressDraft = async () => {
+    if (savingAddress) return;
     const label = addressDraftLabel.trim();
     const value = addressDraftValue.trim();
     if (!label || !value) {
@@ -464,18 +518,36 @@ const OneScreenBookingFlow = ({
       return;
     }
 
-    setInlineError(null);
-    const id = editingAddressId ?? `address-${Date.now()}`;
-    setSavedAddresses((current) => {
-      const next = current.filter((item) => item.id !== id);
-      const existingAddress = current.find((item) => item.id === id);
-      return [...next, { id, label, value, isDefault: existingAddress?.isDefault ?? current.length === 0 }];
-    });
-    setSelectedAddressId(id);
-    setAddressModalVisible(false);
-    setEditingAddressId(null);
-    setAddressDraftLabel('');
-    setAddressDraftValue('');
+    setSavingAddress(true);
+    try {
+      const existing = savedAddresses.find((address) => address.id === editingAddressId);
+      const addressToSave: CustomerAddressInput = {
+        ...(addressDraftDetails ?? { line1: value, formattedAddress: value }),
+        id: editingAddressId ?? undefined,
+        label,
+        isDefault: existing?.isDefault ?? savedAddresses.length === 0,
+      };
+      const updated = await saveCustomerAddress(addressToSave);
+      const mapped = updated.map((address) => ({ ...address, value: formatAddress(address) }));
+      const saved = mapped.find((address) => address.id === editingAddressId)
+        ?? mapped.find((address) => address.value.toLowerCase() === value.toLowerCase())
+        ?? mapped[mapped.length - 1];
+      setSavedAddresses(mapped);
+      if (saved) setSelectedAddressId(saved.id);
+      setInlineError(null);
+      setAddressModalVisible(false);
+      setEditingAddressId(null);
+      setAddressDraftLabel('');
+      setAddressDraftValue('');
+      setAddressDraftDetails(null);
+    } catch (error) {
+      setInlineError({
+        title: 'Unable to save address',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setSavingAddress(false);
+    }
   };
 
   if (booking) {
@@ -975,24 +1047,38 @@ const OneScreenBookingFlow = ({
 
                 <View style={styles.addressFormCard}>
                   <Text style={styles.addressFormTitle}>{editingAddressId ? 'Edit Address' : 'Add New Address'}</Text>
+                  <Pressable
+                    style={styles.locationPickerButton}
+                    onPress={() => {
+                      setAddressModalVisible(false);
+                      setLocationPickerVisible(true);
+                    }}
+                  >
+                    <MapPin size={16} color={colors.primaryBright} strokeWidth={2.2} />
+                    <Text style={styles.locationPickerButtonText}>Use current location or search</Text>
+                  </Pressable>
                   <TextInput
                     value={addressDraftLabel}
                     onChangeText={setAddressDraftLabel}
-                    placeholder="Address label"
+                    placeholder="Home / Work / Other"
                     placeholderTextColor={colors.textLight}
                     style={styles.addressLabelInput}
                   />
                   <TextInput
                     value={addressDraftValue}
-                    onChangeText={setAddressDraftValue}
+                    onChangeText={(value) => {
+                      setAddressDraftValue(value);
+                      setAddressDraftDetails(null);
+                    }}
                     placeholder="Enter service address"
                     placeholderTextColor={colors.textLight}
                     style={styles.modalInput}
                     multiline
+                    maxLength={250}
                   />
                   <View style={styles.modalActions}>
                     <PremiumButton
-                      label={editingAddressId ? 'Save Address' : 'Add Address'}
+                      label={savingAddress ? 'Saving…' : editingAddressId ? 'Save Address' : 'Add Address'}
                       onPress={saveAddressDraft}
                     />
                   </View>
@@ -1065,6 +1151,24 @@ const OneScreenBookingFlow = ({
             </View>
           </Pressable>
         </Modal>
+        <LocationPicker
+          visible={locationPickerVisible}
+          initialAddress={addressDraftDetails ?? (addressDraftValue.trim()
+            ? { line1: addressDraftValue, formattedAddress: addressDraftValue, label: addressDraftLabel }
+            : { line1: '', label: addressDraftLabel || 'Home' })}
+          title="Service address"
+          onClose={() => {
+            setLocationPickerVisible(false);
+            setAddressModalVisible(true);
+          }}
+          onConfirm={(pickedAddress) => {
+            setAddressDraftDetails(pickedAddress);
+            setAddressDraftLabel(pickedAddress.label ?? addressDraftLabel ?? 'Home');
+            setAddressDraftValue(formatAddress(pickedAddress));
+            setLocationPickerVisible(false);
+            setAddressModalVisible(true);
+          }}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -2005,6 +2109,22 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 14,
     fontWeight: '900',
+  },
+  locationPickerButton: {
+    minHeight: 46,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  locationPickerButtonText: {
+    color: colors.primaryBright,
+    fontSize: 13,
+    fontWeight: '800',
   },
   addressLabelInput: {
     minHeight: 48,

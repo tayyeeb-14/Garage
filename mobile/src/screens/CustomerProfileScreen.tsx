@@ -15,6 +15,7 @@ import {
 import {
   BookOpen,
   Car,
+  Check,
   ChevronRight,
   KeyRound,
   LifeBuoy,
@@ -31,6 +32,8 @@ import {
 } from 'lucide-react-native';
 import { API_URL } from '../config/api';
 import { authApi, fetchWithAuth, clearAuthState } from '../services/authService';
+import LocationPicker, { LocationAddress } from '../components/LocationPicker';
+import { SavedAddress } from '../services/customerAddressService';
 import { formatCurrency } from '../utils/currency';
 
 interface CustomerProfile {
@@ -46,16 +49,37 @@ interface CustomerProfile {
   hasPassword?: boolean;
 }
 
-interface SavedAddress {
-  id: string;
-  label?: string;
+type AddressForm = {
+  label: string;
   line1: string;
-  line2?: string;
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  isDefault?: boolean;
-}
+  line2: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  formattedAddress: string;
+  houseNumber: string;
+  street: string;
+  landmark: string;
+  latitude?: number;
+  longitude?: number;
+  isDefault: boolean;
+};
+
+const emptyAddressForm: AddressForm = {
+  label: 'Home',
+  line1: '',
+  line2: '',
+  city: '',
+  state: '',
+  postalCode: '',
+  country: '',
+  formattedAddress: '',
+  houseNumber: '',
+  street: '',
+  landmark: '',
+  isDefault: false,
+};
 
 interface VehicleItem {
   _id: string;
@@ -141,6 +165,7 @@ const CustomerProfileScreen = ({
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [vehicleModalOpen, setVehicleModalOpen] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<VehicleItem | null>(null);
   const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null);
@@ -149,7 +174,7 @@ const CustomerProfileScreen = ({
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
   const [vehicleForm, setVehicleForm] = useState({ plateNumber: '', make: '', modelName: '', year: '', color: '', vin: '' });
-  const [addressForm, setAddressForm] = useState({ label: '', line1: '', line2: '', city: '', state: '', postalCode: '', isDefault: false });
+  const [addressForm, setAddressForm] = useState<AddressForm>(emptyAddressForm);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
 
   const loadProfile = useCallback(async (isRefresh = false) => {
@@ -310,15 +335,32 @@ const CustomerProfileScreen = ({
   const openAddressModal = (address?: SavedAddress) => {
     setEditingAddress(address ?? null);
     setAddressForm(address ? {
-      label: address.label ?? '',
+      label: address.label === 'Work' || address.label === 'Office' ? 'Work' : address.label === 'Home' ? 'Home' : 'Other',
       line1: address.line1,
       line2: address.line2 ?? '',
       city: address.city ?? '',
       state: address.state ?? '',
       postalCode: address.postalCode ?? '',
+      country: address.country ?? '',
+      formattedAddress: address.formattedAddress ?? '',
+      houseNumber: address.houseNumber ?? '',
+      street: address.street ?? '',
+      landmark: address.landmark ?? '',
+      latitude: address.latitude,
+      longitude: address.longitude,
       isDefault: Boolean(address.isDefault),
-    } : { label: '', line1: '', line2: '', city: '', state: '', postalCode: '', isDefault: false });
+    } : { ...emptyAddressForm, isDefault: !(profile?.addresses?.length) });
     setAddressModalOpen(true);
+  };
+
+  const updateAddressField = (field: keyof AddressForm, value: string) => {
+    setAddressForm((current) => ({
+      ...current,
+      [field]: value,
+      formattedAddress: '',
+      latitude: undefined,
+      longitude: undefined,
+    }));
   };
 
   const saveAddress = async () => {
@@ -328,17 +370,33 @@ const CustomerProfileScreen = ({
     }
 
     const existing = profile?.addresses ?? [];
+    const currentAddress: SavedAddress = {
+      id: editingAddress?.id ?? `address-${Date.now()}`,
+      label: addressForm.label,
+      line1: addressForm.line1.trim(),
+      ...(addressForm.line2.trim() ? { line2: addressForm.line2.trim() } : {}),
+      ...(addressForm.city.trim() ? { city: addressForm.city.trim() } : {}),
+      ...(addressForm.state.trim() ? { state: addressForm.state.trim() } : {}),
+      ...(addressForm.postalCode.trim() ? { postalCode: addressForm.postalCode.trim() } : {}),
+      ...(addressForm.country.trim() ? { country: addressForm.country.trim() } : {}),
+      ...(addressForm.formattedAddress.trim().length >= 3 ? { formattedAddress: addressForm.formattedAddress.trim() } : {}),
+      ...(addressForm.houseNumber.trim() ? { houseNumber: addressForm.houseNumber.trim() } : {}),
+      ...(addressForm.street.trim() ? { street: addressForm.street.trim() } : {}),
+      ...(addressForm.landmark.trim() ? { landmark: addressForm.landmark.trim() } : {}),
+      ...(typeof addressForm.latitude === 'number' && typeof addressForm.longitude === 'number'
+        ? { latitude: addressForm.latitude, longitude: addressForm.longitude }
+        : {}),
+      isDefault: addressForm.isDefault,
+    };
     let addresses = editingAddress
       ? existing.map((address) => address.id === editingAddress.id
-        ? { ...address, ...addressForm, line1: addressForm.line1.trim(), id: address.id }
+        ? { ...address, ...currentAddress, id: address.id }
         : address)
-      : [...existing, { id: `address-${Date.now()}`, ...addressForm, line1: addressForm.line1.trim() }];
-
-    if (addressForm.isDefault) {
-      addresses = addresses.map((address) => ({ ...address, isDefault: address.id === (editingAddress?.id ?? addresses[addresses.length - 1]?.id) }));
-    } else if (!addresses.some((address) => address.isDefault) && addresses.length) {
-      addresses = addresses.map((address, index) => ({ ...address, isDefault: index === 0 }));
-    }
+      : [...existing, currentAddress];
+    const defaultId = addressForm.isDefault
+      ? currentAddress.id
+      : addresses.find((address) => address.isDefault)?.id ?? addresses[0]?.id;
+    addresses = addresses.map((address) => ({ ...address, isDefault: address.id === defaultId }));
 
     setActionLoading(true);
     try {
@@ -358,23 +416,36 @@ const CustomerProfileScreen = ({
     }
   };
 
-  const deleteAddress = async (address: SavedAddress) => {
-    const addresses = (profile?.addresses ?? []).filter((item) => item.id !== address.id);
-    if (!addresses.some((item) => item.isDefault) && addresses.length) {
-      addresses[0].isDefault = true;
+  const deleteAddress = (address: SavedAddress) => {
+    const remove = async () => {
+      const addresses = (profile?.addresses ?? []).filter((item) => item.id !== address.id);
+      if (!addresses.some((item) => item.isDefault) && addresses.length) {
+        addresses[0] = { ...addresses[0], isDefault: true };
+      }
+      try {
+        const response = await fetchWithAuth(`${API_URL}/auth/profile`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ addresses }),
+        });
+        const payload = await parsePayload(response);
+        if (!response.ok) throw new Error(payload.message || 'Unable to delete address');
+        await loadProfile(true);
+      } catch (deleteError) {
+        Alert.alert('Delete failed', deleteError instanceof Error ? deleteError.message : 'Unable to delete address');
+      }
+    };
+
+    const confirmed = (globalThis as typeof globalThis & { confirm?: (message?: string) => boolean }).confirm;
+    if (Platform.OS === 'web' && confirmed) {
+      if (confirmed(`Delete the ${address.label || 'saved'} address?`)) void remove();
+      return;
     }
-    try {
-      const response = await fetchWithAuth(`${API_URL}/auth/profile`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ addresses }),
-      });
-      const payload = await parsePayload(response);
-      if (!response.ok) throw new Error(payload.message || 'Unable to delete address');
-      await loadProfile(true);
-    } catch (deleteError) {
-      Alert.alert('Delete failed', deleteError instanceof Error ? deleteError.message : 'Unable to delete address');
-    }
+
+    Alert.alert('Delete address', `Remove the ${address.label || 'saved'} address?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void remove() },
+    ]);
   };
 
   const savePassword = async () => {
@@ -600,17 +671,50 @@ const CustomerProfileScreen = ({
 
       <ProfileModal open={addressModalOpen} title={editingAddress ? 'Edit address' : 'Add address'} onClose={() => setAddressModalOpen(false)}>
         <Text style={styles.modalLabel}>Label</Text>
-        <TextInput value={addressForm.label} onChangeText={(value) => setAddressForm((current) => ({ ...current, label: value }))} style={styles.modalInput} placeholder="Home / Office" />
+        <View style={styles.addressLabelRow}>
+          {(['Home', 'Work', 'Other'] as const).map((label) => {
+            const active = addressForm.label === label;
+            return (
+              <Pressable
+                key={label}
+                style={[styles.addressLabelChip, active && styles.addressLabelChipActive]}
+                onPress={() => setAddressForm((current) => ({ ...current, label }))}
+              >
+                {active ? <Check size={14} color="#2563eb" /> : null}
+                <Text style={[styles.addressLabelText, active && styles.addressLabelTextActive]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable
+          style={styles.locationPickerButton}
+          onPress={() => {
+            setAddressModalOpen(false);
+            setLocationPickerOpen(true);
+          }}
+        >
+          <MapPin size={16} color="#2563eb" />
+          <Text style={styles.locationPickerButtonText}>Use current location or search</Text>
+        </Pressable>
         <Text style={styles.modalLabel}>Address line 1</Text>
-        <TextInput value={addressForm.line1} onChangeText={(value) => setAddressForm((current) => ({ ...current, line1: value }))} style={styles.modalInput} placeholder="Address" />
+        <TextInput value={addressForm.line1} onChangeText={(value) => updateAddressField('line1', value)} style={styles.modalInput} placeholder="Address" maxLength={250} />
         <Text style={styles.modalLabel}>Address line 2</Text>
-        <TextInput value={addressForm.line2} onChangeText={(value) => setAddressForm((current) => ({ ...current, line2: value }))} style={styles.modalInput} placeholder="Apartment / Landmark" />
+        <TextInput value={addressForm.line2} onChangeText={(value) => updateAddressField('line2', value)} style={styles.modalInput} placeholder="Apartment / Area" />
         <Text style={styles.modalLabel}>City</Text>
-        <TextInput value={addressForm.city} onChangeText={(value) => setAddressForm((current) => ({ ...current, city: value }))} style={styles.modalInput} placeholder="City" />
+        <TextInput value={addressForm.city} onChangeText={(value) => updateAddressField('city', value)} style={styles.modalInput} placeholder="City" />
         <Text style={styles.modalLabel}>State</Text>
-        <TextInput value={addressForm.state} onChangeText={(value) => setAddressForm((current) => ({ ...current, state: value }))} style={styles.modalInput} placeholder="State" />
+        <TextInput value={addressForm.state} onChangeText={(value) => updateAddressField('state', value)} style={styles.modalInput} placeholder="State" />
         <Text style={styles.modalLabel}>Postal code</Text>
-        <TextInput value={addressForm.postalCode} onChangeText={(value) => setAddressForm((current) => ({ ...current, postalCode: value }))} style={styles.modalInput} placeholder="Postal code" />
+        <TextInput value={addressForm.postalCode} onChangeText={(value) => updateAddressField('postalCode', value)} style={styles.modalInput} placeholder="Postal code" />
+        <Pressable
+          style={styles.defaultAddressToggle}
+          onPress={() => setAddressForm((current) => ({ ...current, isDefault: !current.isDefault }))}
+        >
+          <View style={[styles.defaultAddressCheckbox, addressForm.isDefault && styles.defaultAddressCheckboxActive]}>
+            {addressForm.isDefault ? <Check size={13} color="#ffffff" /> : null}
+          </View>
+          <Text style={styles.defaultAddressText}>Set as my default address</Text>
+        </Pressable>
         <Pressable style={styles.primaryButton} onPress={() => void saveAddress()} disabled={actionLoading}><Text style={styles.primaryButtonText}>{actionLoading ? 'Saving…' : 'Save address'}</Text></Pressable>
       </ProfileModal>
 
@@ -623,6 +727,24 @@ const CustomerProfileScreen = ({
         <TextInput value={passwordForm.confirmPassword} onChangeText={(value) => setPasswordForm((current) => ({ ...current, confirmPassword: value }))} style={styles.modalInput} secureTextEntry placeholder="Confirm password" />
         <Pressable style={styles.primaryButton} onPress={() => void savePassword()} disabled={actionLoading}><Text style={styles.primaryButtonText}>{actionLoading ? 'Saving…' : 'Update password'}</Text></Pressable>
       </ProfileModal>
+      <LocationPicker
+        visible={locationPickerOpen}
+        initialAddress={addressForm}
+        onClose={() => {
+          setLocationPickerOpen(false);
+          setAddressModalOpen(true);
+        }}
+        onConfirm={(pickedAddress: LocationAddress) => {
+          setAddressForm((current) => ({
+            ...current,
+            ...pickedAddress,
+            label: pickedAddress.label || current.label,
+            isDefault: current.isDefault,
+          }));
+          setLocationPickerOpen(false);
+          setAddressModalOpen(true);
+        }}
+      />
     </View>
   );
 };
@@ -745,6 +867,17 @@ const styles = StyleSheet.create({
   modalContent: { padding: 16, paddingBottom: 24 },
   modalLabel: { color: '#475569', fontSize: 12, fontWeight: '700', marginBottom: 6, marginTop: 8 },
   modalInput: { height: 48, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 9, paddingHorizontal: 12, color: '#0f172a', backgroundColor: '#ffffff' },
+  addressLabelRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  addressLabelChip: { minHeight: 36, borderRadius: 18, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  addressLabelChipActive: { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
+  addressLabelText: { color: '#475569', fontSize: 13, fontWeight: '700' },
+  addressLabelTextActive: { color: '#1d4ed8' },
+  locationPickerButton: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: '#bfdbfe', backgroundColor: '#eff6ff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6 },
+  locationPickerButtonText: { color: '#1d4ed8', fontWeight: '800', fontSize: 13 },
+  defaultAddressToggle: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 14 },
+  defaultAddressCheckbox: { width: 20, height: 20, borderRadius: 5, borderWidth: 1, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center' },
+  defaultAddressCheckboxActive: { borderColor: '#2563eb', backgroundColor: '#2563eb' },
+  defaultAddressText: { color: '#334155', fontSize: 13, fontWeight: '700' },
   primaryButton: { height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#2563eb', marginTop: 16 },
   primaryButtonText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
 });

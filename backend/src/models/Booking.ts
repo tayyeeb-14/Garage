@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { addressDetailsSchema, IAddressDetails } from './addressDetails.js';
 
 export interface IBooking extends Document {
   bookingId: string;
@@ -9,6 +10,7 @@ export interface IBooking extends Document {
   preferredTime: string;
   pickupRequired: boolean;
   address: string;
+  addressDetails?: IAddressDetails;
   notes?: string;
   status: 'pending' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
   createdAt: Date;
@@ -56,7 +58,11 @@ const bookingSchema = new Schema<IBooking>(
       type: String,
       required: [true, 'Address is required'],
       trim: true,
-      maxlength: [300, 'Address cannot exceed 300 characters'],
+      maxlength: [500, 'Address cannot exceed 500 characters'],
+    },
+    addressDetails: {
+      type: addressDetailsSchema,
+      default: undefined,
     },
     status: {
       type: String,

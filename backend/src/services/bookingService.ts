@@ -5,7 +5,6 @@ export class BookingService {
   constructor(private readonly bookingRepository: BookingRepository) {}
 
   async createBooking(input: Record<string, unknown>) {
-    console.log('BookingService.createBooking start:', input);
     const bookingDate = new Date(input.bookingDate as string);
     const preferredTime = input.preferredTime as string;
     const vehicleId = input.vehicle as string;
@@ -16,23 +15,15 @@ export class BookingService {
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);
     if (bookingDateOnly < today) {
-      console.log('BookingService.createBooking rejected: past date');
       throw new Error('Booking date cannot be in the past');
     }
 
     const existing = await this.bookingRepository.findActiveByVehicleDateTime(vehicleId, bookingDate, preferredTime);
     if (existing) {
-      console.log('BookingService.createBooking rejected: duplicate slot', {
-        existingId: existing._id,
-        vehicleId,
-        bookingDate,
-        preferredTime,
-      });
       throw new Error('A booking already exists for this vehicle on the selected date and time');
     }
 
     const bookingId = this.generateBookingId();
-    console.log('BookingService.createBooking creating record:', { bookingId });
     return this.bookingRepository.create({ ...input, bookingId, bookingDate, preferredTime });
   }
 
@@ -106,6 +97,8 @@ export class BookingService {
       customer: booking.customer?._id ?? booking.customer,
       vehicle: booking.vehicle?._id ?? booking.vehicle,
       services,
+      shippingAddress: booking.address,
+      shippingAddressDetails: booking.addressDetails?.toObject?.() ?? booking.addressDetails,
       totalAmount,
       paymentMethod: 'cash',
       paymentStatus: 'pending',

@@ -15,6 +15,7 @@
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "test:admin-login": "tsx src/scripts/testAdminLogin.ts",
     "test:otp": "tsx src/scripts/testCustomerOtp.ts",
+    "test:addresses": "tsx src/scripts/testAddressContracts.ts",
     "lint": "eslint . --ext .ts"
   },
   "dependencies": {

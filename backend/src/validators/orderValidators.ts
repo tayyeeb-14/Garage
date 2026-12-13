@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addressDetailsSchema } from './addressValidators.js';
 
 const paymentMethods = ['cash', 'upi', 'card'] as const;
 const paymentStatuses = ['pending', 'paid'] as const;
@@ -18,7 +19,8 @@ const orderFields = {
   vehicle: z.string().optional(),
   services: z.array(z.string()).optional(),
   parts: z.array(orderPartSchema).optional(),
-  shippingAddress: z.string().max(250).optional(),
+  shippingAddress: z.string().max(500).optional(),
+  shippingAddressDetails: addressDetailsSchema.optional(),
   totalAmount: z.number().min(0, 'Total amount cannot be negative').optional(),
   paymentMethod: z.enum(paymentMethods).optional(),
   paymentStatus: z.enum(paymentStatuses).optional(),

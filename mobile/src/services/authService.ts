@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { API_URL } from '../config/api';
+import { API_URL, IS_DEVELOPMENT_BUILD } from '../config/api';
 
 export const AUTH_STORAGE_KEYS = {
   accessToken: 'M_ENT_AUTH_TOKEN',
@@ -117,7 +117,9 @@ const requestAuthWithHeaders = async (
     return payload.data;
   } catch (error) {
     if (error instanceof TypeError) {
-      throw new Error('Network unavailable. Please check your connection and try again.');
+      throw new Error(IS_DEVELOPMENT_BUILD
+        ? 'Development API is unreachable. Check the configured staging URL and your connection.'
+        : 'Network unavailable. Please check your connection and try again.');
     }
     throw error;
   }
@@ -145,7 +147,9 @@ const requestAuth = async (endpoint: string, body: Record<string, unknown>) => {
     return payload.data;
   } catch (error) {
     if (error instanceof TypeError) {
-      throw new Error('Network unavailable. Please check your connection and try again.');
+      throw new Error(IS_DEVELOPMENT_BUILD
+        ? 'Development API is unreachable. Check the configured staging URL and your connection.'
+        : 'Network unavailable. Please check your connection and try again.');
     }
     throw error;
   }

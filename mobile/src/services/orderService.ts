@@ -1,5 +1,6 @@
 import { API_URL } from '../config/api';
 import { fetchWithAuth } from './authService';
+import { AddressDetails } from './customerAddressService';
 
 export interface OrderPartPayload {
   item: string;
@@ -24,6 +25,7 @@ export interface OrderItem {
     sku?: string;
   }>;
   shippingAddress?: string;
+  shippingAddressDetails?: AddressDetails;
   totalAmount: number;
   paymentMethod: 'cash' | 'upi' | 'card';
   paymentStatus: 'pending' | 'paid';
@@ -45,6 +47,7 @@ export const orderService = {
   createOrder: async (payload: {
     parts: OrderPartPayload[];
     shippingAddress: string;
+    shippingAddressDetails?: AddressDetails;
     paymentMethod: 'cash' | 'upi' | 'card';
     notes?: string;
     totalAmount: number;

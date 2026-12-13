@@ -3,10 +3,33 @@
     "version": ">= 3.0.0"
   },
   "build": {
+    "development": {
+      "distribution": "internal",
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "development"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://m-enterprises-api.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://m-enterprises-api.onrender.com",
+        "EXPO_PUBLIC_APP_ENV": "production"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "distribution": "store",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://m-enterprises-api.onrender.com",
+        "EXPO_PUBLIC_APP_ENV": "production"
       },
       "android": {
         "buildType": "apk"

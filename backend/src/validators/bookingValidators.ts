@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addressDetailsSchema } from './addressValidators.js';
 
 const statusValues = ['pending', 'confirmed', 'in_progress', 'completed', 'cancelled'] as const;
 
@@ -12,7 +13,8 @@ export const createBookingSchema = z.object({
   bookingDate: z.string().refine(isValidDateString, 'Booking date is invalid'),
   preferredTime: z.string().refine(isValidTimeString, 'Preferred time must be HH:MM'),
   pickupRequired: z.boolean(),
-  address: z.string().min(3, 'Address is required').max(300),
+  address: z.string().min(3, 'Address is required').max(500),
+  addressDetails: addressDetailsSchema.optional(),
   notes: z.string().max(1000).optional(),
   status: z.enum(statusValues).optional(),
 });

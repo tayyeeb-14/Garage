@@ -1,6 +1,7 @@
 import { API_URL } from '../config/api';
 import { fetchWithAuth } from './authService';
 import { fetchPublicServices, PublicService, Vehicle } from './dashboardService';
+import { AddressDetails } from './customerAddressService';
 
 interface BookingPayload {
   customer: string;
@@ -10,6 +11,7 @@ interface BookingPayload {
   preferredTime: string;
   pickupRequired: boolean;
   address: string;
+  addressDetails?: AddressDetails;
   notes?: string;
 }
 

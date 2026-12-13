@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { addressDetailsFields, IAddressDetails } from './addressDetails.js';
 
 export interface ICustomer extends Document {
   fullName: string;
@@ -8,14 +9,9 @@ export interface ICustomer extends Document {
   phoneNormalized?: string;
   phoneVerifiedAt?: Date;
   address?: string;
-  addresses?: Array<{
+  addresses?: Array<IAddressDetails & {
     id: string;
     label?: string;
-    line1: string;
-    line2?: string;
-    city?: string;
-    state?: string;
-    postalCode?: string;
     isDefault?: boolean;
   }>;
   status: 'active' | 'inactive' | 'blocked';
@@ -67,16 +63,11 @@ const customerSchema = new Schema<ICustomer>(
       maxlength: [250, 'Address cannot exceed 250 characters'],
     },
     addresses: {
-      type: [{
+      type: [new Schema({
         id: { type: String, required: true },
-        label: { type: String, trim: true, maxlength: 50 },
-        line1: { type: String, required: true, trim: true, maxlength: 250 },
-        line2: { type: String, trim: true, maxlength: 250 },
-        city: { type: String, trim: true, maxlength: 100 },
-        state: { type: String, trim: true, maxlength: 100 },
-        postalCode: { type: String, trim: true, maxlength: 20 },
+        ...addressDetailsFields,
         isDefault: { type: Boolean, default: false },
-      }],
+      }, { _id: false })],
       default: undefined,
     },
     status: {

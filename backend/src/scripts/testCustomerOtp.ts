@@ -92,6 +92,18 @@ assert.equal(storedOtp.otpHash, hashOtp(normalizedPhone, sentOtp));
 await assert.rejects(service.sendCustomerOtp(phoneNumber), /wait before requesting another OTP/);
 
 resetOtp();
+process.env.OTP_DEV_LOG = 'false';
+const loggingDisabledResult = await service.sendCustomerOtp(phoneNumber);
+assert.equal('devOtp' in loggingDisabledResult, false);
+process.env.OTP_DEV_LOG = 'true';
+
+resetOtp();
+process.env.NODE_ENV = 'test';
+const nonDevelopmentResult = await service.sendCustomerOtp(phoneNumber);
+assert.equal('devOtp' in nonDevelopmentResult, false);
+process.env.NODE_ENV = 'development';
+
+resetOtp();
 await service.sendCustomerOtp(phoneNumber);
 const expiredOtp = otpState as OtpState | null;
 if (!expiredOtp) throw new Error('OTP state was not created');

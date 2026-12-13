@@ -4,7 +4,7 @@ export interface OtpProvider {
 
 class DevelopmentOtpProvider implements OtpProvider {
   async send(phoneNumber: string, otp: string): Promise<void> {
-    if (process.env.OTP_DEV_LOG !== 'false') {
+    if (process.env.NODE_ENV === 'development' && process.env.OTP_DEV_LOG === 'true') {
       console.log(`[OTP DEV] ${phoneNumber}: ${otp}`);
     }
   }
